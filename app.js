@@ -189,7 +189,8 @@ function downloadJSON(data,name) {
 }
 const CFG='share-inbox-sync';
 const ITEMS_AUTO='muse-items-auto-v1';
-function settings() { try{return JSON.parse(localStorage.getItem(CFG)||'{}');}catch{return {};} }
+const BUFFER_DEFAULT={owner:'xrefresh52-svg',repo:'lichna-kutiya-private'};
+function settings() { try{return {...BUFFER_DEFAULT,...JSON.parse(localStorage.getItem(CFG)||'{}')};}catch{return {...BUFFER_DEFAULT};} }
 async function pullItems() {
   const cfg=settings();
   if(!cfg.owner||!cfg.repo||!cfg.token||!/^[a-zA-Z0-9-]+$/.test(cfg.owner)||!/^[a-zA-Z0-9_.-]+$/.test(cfg.repo)) throw Error('Настрой частния GitHub буфер.');
@@ -257,13 +258,17 @@ function init() {
   $('cancelEdit').onclick=()=>$('editor').close();
   const cfg=settings();for(const k of ['owner','repo','token']) $('syncForm').elements[k].value=cfg[k]||'';
   $('syncForm').onsubmit=e=>{e.preventDefault();run(async()=>{
-    const cfg=Object.fromEntries(new FormData(e.target));localStorage.setItem(CFG,JSON.stringify(cfg));notice('Настройките са запазени. Синхронизацията е ръчна.');
+    const cfg=Object.fromEntries(new FormData(e.target));localStorage.setItem(CFG,JSON.stringify(cfg));
+    if($('connectAuto').checked) {
+      localStorage.setItem(ITEMS_AUTO,'1');localStorage.setItem('muse-dashboard-auto-v1','1');$('itemsAuto').checked=true;
+    }
+    notice('Настройките са запазени. Провери връзката с „Получавай записи сега“.');
   });};
   $('sync').onclick=()=>run(async()=>{if(confirm('Да се изпратят ли записите към настроеното частно GitHub хранилище?')) await sync();});
   $('pullItems').onclick=()=>run(async()=>notice('Получени или обновени записи: '+await pullItems()));
   $('itemsAuto').checked=localStorage.getItem(ITEMS_AUTO)==='1';
   $('itemsAuto').onchange=e=>localStorage.setItem(ITEMS_AUTO,e.target.checked?'1':'0');
-  $('forget').onclick=()=>{localStorage.removeItem(CFG);localStorage.removeItem(ITEMS_AUTO);localStorage.removeItem('muse-dashboard-auto-v1');localStorage.removeItem('muse-dashboard-remote-v1');$('itemsAuto').checked=false;$('syncForm').reset();notice('Настройките са премахнати от устройството.');};
+  $('forget').onclick=()=>{localStorage.removeItem(CFG);localStorage.removeItem(ITEMS_AUTO);localStorage.removeItem('muse-dashboard-auto-v1');localStorage.removeItem('muse-dashboard-remote-v1');$('itemsAuto').checked=false;$('syncForm').reset();$('syncForm').elements.owner.value=BUFFER_DEFAULT.owner;$('syncForm').elements.repo.value=BUFFER_DEFAULT.repo;notice('Настройките са премахнати от устройството.');};
   const p=new URLSearchParams(location.search);
   run(async()=>{
     if(p.has('title')||p.has('text')||p.has('url')) {await saveNew(Object.fromEntries(p));history.replaceState({},'',location.pathname);}
