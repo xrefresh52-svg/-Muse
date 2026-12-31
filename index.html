@@ -4,159 +4,72 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
-<title>Лична кутия — споделено</title>
+<title>Лична кутия · Muse</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<style>
-:root{color-scheme:dark;--bg:#0f172a;--card:#1e293b;--muted:#94a3b8;--text:#f1f5f9;--accent:#38bdf8;--line:#334155}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
-header{padding:20px 16px 8px;max-width:760px;margin:auto}h1{margin:0;font-size:26px}.sub{color:var(--muted);margin-top:6px;line-height:1.45}
-main{max-width:760px;margin:auto;padding:12px 16px 40px}
-.bar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}input,select,textarea,button{font:inherit;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:11px 12px}
-input[type=search]{flex:1;min-width:180px}button{cursor:pointer}button.primary{background:var(--accent);color:#082f49;border-color:transparent;font-weight:700}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
-.meta{color:var(--muted);font-size:13px;display:flex;gap:8px;flex-wrap:wrap}.title{font-weight:700;margin:7px 0;word-break:break-word}
-.text{white-space:pre-wrap;word-break:break-word;line-height:1.45}.url{color:var(--accent);word-break:break-all}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.empty{color:var(--muted);text-align:center;padding:42px 12px;line-height:1.55}
-details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:16px}summary{cursor:pointer;font-weight:700}
-form{display:grid;gap:9px;margin-top:12px}textarea{min-height:90px;resize:vertical}.hint{color:var(--muted);font-size:13px;line-height:1.45}
-img.preview{max-width:100%;border-radius:12px;margin-top:10px}
-</style>
+<link rel="stylesheet" href="style.css">
+<script src="dashboard.js" defer></script>
+<script src="app.js" defer></script>
 </head>
 <body>
-<header>
-<h1>📥 Лична кутия</h1>
-<div class="sub">Сподели публикация, линк, текст, снимка или файл от всяко приложение към тази кутия. Запазва се само на телефона ти — не се праща в Messenger или друга обществена услуга.</div>
-</header>
+<header><div class="eyebrow">MUSE · ЛИЧЕН БУФЕР</div><h1>Лична кутия</h1><p>Споделяй от Android към кутията. Записите остават на устройството, докато не избереш синхронизация.</p></header>
 <main>
-<div class="bar">
-<input id="q" type="search" placeholder="Търси в споделеното…">
-<select id="filter"><option value="">Всички източници</option></select>
-<button id="exportBtn">Експорт JSON</button>
-<label style="display:inline-block"><button type="button" onclick="document.getElementById('importFile').click()">Импорт</button><input id="importFile" type="file" accept="application/json" hidden></label>
+<div id="notice" role="status" aria-live="polite"></div>
+<section id="dashboard" aria-label="Табло Muse">
+<div class="dash-head"><div><div class="eyebrow">MUSE · ТАБЛО</div><h2 id="dashTitle">Моето табло</h2></div><button id="dashEdit">Настрой таблото</button></div>
+<div id="dashProposal" hidden><span>Има нов предложен изглед от GitHub.</span> <button id="dashReview">Преглед</button></div>
+<div id="dashCards" class="dash-grid"></div>
+<div id="dashFilter" hidden><span id="dashFilterText"></span> <button id="dashClear">Покажи всички</button></div>
+</section>
+<dialog id="dashDialog">
+<h2>Настройки на таблото</h2>
+<p id="dashNotice" role="status"></p>
+<p class="muted">Промените се прилагат след запазване. Muse може да предлага конфигурация чрез JSON.</p>
+<form id="dashForm">
+<label>Заглавие<input id="dashName" maxlength="60" required></label>
+<label>Колони<select id="dashCols"><option value="1">Една</option><option value="2">Две</option><option value="3">Три</option></select></label>
+<div id="widgetEditor"></div>
+<button id="addWidget" type="button">Добави карта</button>
+<div class="actions"><button>Запази изгледа</button><button id="dashCancel" type="button">Отказ</button></div>
+</form>
+<details><summary>Обмен и история</summary>
+<div class="actions"><button id="dashExport">Експорт на изглед</button><button id="dashPrompt">Копирай инструкция за Muse</button></div>
+<label>Импорт на предложен изглед<input id="dashImport" type="file" accept=".json,application/json"></label>
+<div id="dashHistory"></div>
+</details>
+<details><summary>Частен GitHub изглед</summary>
+<p class="muted">Използва настройките за частния GitHub буфер. Файлът dashboard.json се обменя отделно от записите.</p>
+<div class="actions"><button id="dashPull">Изтегли предложение</button><button id="dashPush">Качи текущия изглед</button></div>
+<label class="check"><input id="dashAuto" type="checkbox"> Прилагай променения GitHub изглед при отваряне</label>
+<p class="muted">Предишният изглед остава в историята. Изключи отметката, ако предпочиташ ръчен преглед.</p>
+</details>
+</dialog>
+<section class="panel">
+<div id="counts" class="muted"></div>
+<div class="filters">
+<input id="query" type="search" placeholder="Търси…" aria-label="Търси">
+<select id="view" aria-label="Статус"><option value="all">Всички статуси</option><option value="new">Нови</option><option value="reviewed">Прегледани</option><option value="action">За действие</option><option value="done">Готови</option><option value="ignored">Игнорирани</option></select>
+<select id="sourceFilter" aria-label="Източник"><option value="">Всички източници</option></select>
+<select id="categoryFilter" aria-label="Категория"><option value="">Всички категории</option></select>
+<select id="group" aria-label="Групиране"><option value="none">По дата</option><option value="source">По източник</option><option value="category">По категория</option><option value="status">По статус</option><option value="age">По период</option></select>
 </div>
+<button id="triage">Muse · локално сортиране</button>
+<p class="muted">Локални правила предлагат категории за новите записи. Прегледай предложенията преди действие.</p>
+</section>
 <div id="list"></div>
-<details>
-<summary>Синхронизация с Koda (частен буфер)</summary>
-<form id="syncForm">
-<input name="owner" placeholder="GitHub потребител, напр. xrefresh52-svg">
-<input name="repo" placeholder="Частно хранилище, напр. lichna-kutiya-buffer">
-<input name="token" type="password" placeholder="GitHub token само за това хранилище">
-<button class="primary">Запази настройките на телефона</button>
-<button type="button" id="syncBtn">Синхронизирай сега</button>
-<div class="hint" id="syncStatus">Token-ът се пази само на този телефон. Съдържанието се записва като items.json в частното хранилище, откъдето Koda го чете и обработва. Нищо не се публикува.</div>
-</form>
+<details><summary>Добави ръчно</summary>
+<form id="addForm"><input name="title" placeholder="Заглавие"><input name="url" type="url" placeholder="https://"><textarea name="text" placeholder="Текст или бележка"></textarea><input name="source" placeholder="Източник (по избор)"><button>Запази</button></form></details>
+<details><summary>Обмен с Muse и резервно копие</summary>
+<p>Експортът за Muse съдържа текст и метаданни без прикачени файлове. Върни редактирания JSON масив чрез импорт. По-новите записи печелят по updatedAt.</p>
+<div class="actions"><button id="museExport">Експорт за Muse</button><button id="musePrompt">Копирай инструкцията</button><button id="export">Пълно копие JSON</button></div>
+<label>Импорт на JSON <input id="import" type="file" accept=".json,application/json"></label>
 </details>
-<details>
-<summary>Добави ръчно</summary>
-<form id="addForm">
-<input name="title" placeholder="Заглавие">
-<input name="url" placeholder="Линк (https://…)">
-<textarea name="text" placeholder="Текст или бележка"></textarea>
-<input name="source" placeholder="Източник, напр. Facebook">
-<button class="primary">Запази в кутията</button>
-</form>
+<details><summary>Частен GitHub буфер</summary>
+<p>Ръчна синхронизация с частно хранилище. Token-ът се пази в локалните данни на сайта. Използвай ограничен fine-grained token само за това хранилище с Contents read/write.</p>
+<form id="syncForm"><input name="owner" placeholder="GitHub потребител" required><input name="repo" placeholder="Хранилище" required><input name="token" type="password" placeholder="Token" autocomplete="off" required><button>Запази настройки</button></form>
+<div class="actions"><button id="sync">Синхронизирай</button><button id="pullItems">Получавай записи сега</button><button id="forget">Премахни настройките</button></div>
+<label class="check"><input id="itemsAuto" type="checkbox"> Получавай новите записи от GitHub при отваряне</label>
 </details>
-<p class="hint">След инсталиране от HTTPS адрес приложението се появява в Android менюто „Сподели“ като „Лична кутия“. То приема само това, което ти изрично споделиш към него; Android не позволява на приложение тайно да прихваща всички изходящи данни от други приложения.</p>
 </main>
-<script>
-const DB='share-inbox',STORE='items';
-function db(){return new Promise((res,rej)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE,{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
-async function tx(mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction(STORE,mode),s=t.objectStore(STORE),out=fn(s);t.oncomplete=()=>res(out&&out.result);t.onerror=()=>rej(t.error)})}
-const all=()=>tx('readonly',s=>s.getAll());
-const put=item=>tx('readwrite',s=>s.put(item));
-const del=id=>tx('readwrite',s=>s.delete(id));
-function sourceOf(url,text){try{const h=new URL(url).hostname.replace(/^www\./,'');if(h.includes('facebook'))return'Facebook';if(h.includes('youtube'))return'YouTube';if(h.includes('instagram'))return'Instagram';if(h.includes('tiktok'))return'TikTok';return h}catch{return text&&text.includes('facebook')?'Facebook':'Ръчно'}}
-function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function render(){
- const items=(await all()||[]).sort((a,b)=>b.createdAt-a.createdAt);
- const sources=[...new Set(items.map(i=>i.source).filter(Boolean))];
- const filter=document.getElementById('filter'),cur=filter.value;
- filter.innerHTML='<option value="">Всички източници</option>'+sources.map(s=>`<option ${s===cur?'selected':''}>${esc(s)}</option>`).join('');
- const q=document.getElementById('q').value.toLowerCase();
- const shown=items.filter(i=>(!cur||i.source===cur)&&JSON.stringify(i).toLowerCase().includes(q));
- document.getElementById('list').innerHTML=shown.length?shown.map(i=>`<article class="card">
- <div class="meta"><span>${esc(i.source||'Споделено')}</span><span>${new Date(i.createdAt).toLocaleString('bg-BG')}</span>${i.fileName?`<span>${esc(i.fileName)}</span>`:''}</div>
- ${i.title?`<div class="title">${esc(i.title)}</div>`:''}
- ${i.text?`<div class="text">${esc(i.text)}</div>`:''}
- ${i.url?`<p><a class="url" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.url)}</a></p>`:''}
- ${i.image?`<img class="preview" src="${i.image}" alt="">`:''}
- <div class="actions">
- ${i.url?`<button onclick="window.open('${esc(i.url)}','_blank')">Отвори източника</button>`:''}
- <button onclick="copyItem('${i.id}')">Копирай</button>
- <button onclick="removeItem('${i.id}')">Изтрий</button>
- </div></article>`).join(''):'<div class="empty">Кутията е празна.<br>Отвори публикация във Facebook → Сподели → Лична кутия.</div>';
- window._items=items;
-}
-async function addItem(data){
- const url=data.url||((data.text||'').match(/https?:\/\/\S+/)||[])[0]||'';
- const item={id:crypto.randomUUID(),title:data.title||'',text:data.text||'',url,source:data.source||sourceOf(url,data.text),fileName:data.fileName||'',image:data.image||'',createdAt:Date.now()};
- await put(item);await render();return item;
-}
-window.removeItem=async id=>{if(confirm('Да изтрия ли записа?')){await del(id);render()}};
-window.copyItem=async id=>{const i=window._items.find(x=>x.id===id);await navigator.clipboard.writeText([i.title,i.text,i.url].filter(Boolean).join('\n'));alert('Копирано.')};
-document.getElementById('q').addEventListener('input',render);
-document.getElementById('filter').addEventListener('change',render);
-document.getElementById('addForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);await addItem(Object.fromEntries(f));e.target.reset();syncNow(false)});
-document.getElementById('exportBtn').onclick=async()=>{const blob=new Blob([JSON.stringify(await all(),null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='lichna-kutiya.json';a.click()};
-document.getElementById('importFile').onchange=async e=>{const items=JSON.parse(await e.target.files[0].text());for(const i of items)await put(i);render()};
-async function handleShare(){
- const p=new URLSearchParams(location.search);
- if(p.has('title')||p.has('text')||p.has('url')){
-   await addItem({title:p.get('title')||'',text:p.get('text')||'',url:p.get('url')||''});
-   history.replaceState({},'',location.pathname);
- }
- if('serviceWorker' in navigator){
-   navigator.serviceWorker.register('sw.js');
-   navigator.serviceWorker.addEventListener('message',async e=>{
-     if(e.data&&e.data.type==='shared-file'){await addItem(e.data.item)}
-   });
- }
-}
-
-const SYNC_KEY='share-inbox-sync';
-function syncSettings(){try{return JSON.parse(localStorage.getItem(SYNC_KEY)||'{}')}catch{return{}}}
-function setSyncStatus(t){const el=document.getElementById('syncStatus');if(el)el.textContent=t}
-async function gh(path,opts={}){
- const cfg=syncSettings();
- const r=await fetch('https://api.github.com'+path,{...opts,headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+cfg.token,'X-GitHub-Api-Version':'2022-11-28',...(opts.headers||{})}});
- if(!r.ok)throw new Error('GitHub '+r.status);
- return r.status===204?null:r.json();
-}
-function b64encode(str){return btoa(unescape(encodeURIComponent(str)))}
-function b64decode(str){return decodeURIComponent(escape(atob(str.replace(/\n/g,''))))}
-async function syncNow(manual){
- const cfg=syncSettings();
- if(!cfg.owner||!cfg.repo||!cfg.token){if(manual)setSyncStatus('Първо попълни потребител, частно хранилище и token.');return}
- try{
-  setSyncStatus('Синхронизирам…');
-  let remote=[],sha=null;
-  try{
-   const file=await gh(`/repos/${cfg.owner}/${cfg.repo}/contents/items.json`);
-   sha=file.sha;remote=JSON.parse(b64decode(file.content)||'[]');
-  }catch(e){if(!String(e.message).includes('404'))throw e}
-  const local=await all()||[];
-  const byId=new Map();
-  for(const i of remote)byId.set(i.id,i);
-  for(const i of local)byId.set(i.id,{...byId.get(i.id),...i});
-  const merged=[...byId.values()].sort((a,b)=>b.createdAt-a.createdAt);
-  for(const i of merged)await put(i);
-  const body={message:'Синхронизация от Лична кутия',content:b64encode(JSON.stringify(merged,null,2))};
-  if(sha)body.sha=sha;
-  await gh(`/repos/${cfg.owner}/${cfg.repo}/contents/items.json`,{method:'PUT',body:JSON.stringify(body)});
-  await render();
-  setSyncStatus('Синхронизирано: '+merged.length+' записа. Koda може да ги извика от буфера.');
- }catch(e){setSyncStatus('Грешка при синхронизация: '+e.message+'. Провери хранилището и token-а.')}
-}
-document.getElementById('syncForm').addEventListener('submit',e=>{
- e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
- localStorage.setItem(SYNC_KEY,JSON.stringify(f));setSyncStatus('Настройките са запазени на телефона.');syncNow(true);
-});
-document.getElementById('syncBtn').onclick=()=>syncNow(true);
-(function(){const cfg=syncSettings(),f=document.getElementById('syncForm');
- if(cfg.owner)f.owner.value=cfg.owner;if(cfg.repo)f.repo.value=cfg.repo;if(cfg.token)f.token.value=cfg.token;})();
-handleShare().then(async()=>{await render();syncNow(false)});
-
-</script>
-</body>
-</html>
+<dialog id="editor"><form id="editForm"><h2>Редактирай запис</h2><input id="editId" type="hidden"><label>Заглавие<input id="editTitle"></label><label>Текст<textarea id="editText"></textarea></label><label>Етикети, разделени със запетая<input id="editTags"></label><label>Срок за реакция, ако е известен<input id="editDeadline" placeholder="напр. 2027-01-05"></label><div class="actions"><button>Запази</button><button id="cancelEdit" type="button">Отказ</button></div></form></dialog>
+</body></html>
