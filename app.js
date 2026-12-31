@@ -191,13 +191,19 @@ const CFG='share-inbox-sync';
 const ITEMS_AUTO='muse-items-auto-v1';
 const BUFFER_DEFAULT={owner:'xrefresh52-svg',repo:'lichna-kutiya-private'};
 function settings() { try{return {...BUFFER_DEFAULT,...JSON.parse(localStorage.getItem(CFG)||'{}')};}catch{return {...BUFFER_DEFAULT};} }
+async function verifyPrivateRepo(base,headers) {
+  const r=await fetch(base,{headers,cache:'no-store'});
+  if(r.status===401)throw Error('GitHub не приема ключа. Провери дали е валиден и неизтекъл.');
+  if(r.status===404)throw Error('Ключът няма достъп до това хранилище. Избери Only select repositories → '+settings().repo+' и Contents: Read and write.');
+  if(!r.ok)throw Error('GitHub отказа достъп (HTTP '+r.status+'). Провери правата на ключа.');
+  if(!(await r.json()).private)throw Error('Хранилището е публично. Избери частно хранилище.');
+}
 async function pullItems() {
   const cfg=settings();
   if(!cfg.owner||!cfg.repo||!cfg.token||!/^[a-zA-Z0-9-]+$/.test(cfg.owner)||!/^[a-zA-Z0-9_.-]+$/.test(cfg.repo)) throw Error('Настрой частния GitHub буфер.');
   const base='https://api.github.com/repos/'+cfg.owner+'/'+cfg.repo;
   const headers={'Accept':'application/vnd.github+json','Authorization':'Bearer '+cfg.token,'X-GitHub-Api-Version':'2022-11-28'};
-  const repo=await fetch(base,{headers,cache:'no-store'});
-  if(!repo.ok||!(await repo.json()).private)throw Error('Нужно е частно хранилище.');
+  await verifyPrivateRepo(base,headers);
   const r=await fetch(base+'/contents/items.json',{headers,cache:'no-store'});
   if(r.status===404)return 0;
   if(!r.ok)throw Error('GitHub GET '+r.status);
@@ -211,8 +217,7 @@ async function sync() {
   const endpoint='https://api.github.com/repos/'+cfg.owner+'/'+cfg.repo+'/contents/items.json';
   const headers={'Accept':'application/vnd.github+json','Authorization':'Bearer '+cfg.token,'X-GitHub-Api-Version':'2022-11-28'};
   // Verify privacy before transferring content.
-  const repo=await fetch('https://api.github.com/repos/'+cfg.owner+'/'+cfg.repo,{headers,cache:'no-store'});
-  if(!repo.ok || !(await repo.json()).private) throw Error('Нужно е достъпно частно хранилище.');
+  await verifyPrivateRepo('https://api.github.com/repos/'+cfg.owner+'/'+cfg.repo,headers);
   for(let attempt=0;attempt<3;attempt++) {
     const r=await fetch(endpoint,{headers,cache:'no-store'}); let sha,remote=[];
     if(r.ok) {

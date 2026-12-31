@@ -1,4 +1,4 @@
-const CACHE='lichna-kutiya-muse-v10';
+const CACHE='lichna-kutiya-muse-v11';
 const ASSETS=['./','./index.html','./app.js','./dashboard.js','./style.css','./manifest.webmanifest','./icons/icon.svg','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(a=>new Request(a,{cache:'reload'})))).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('lichna-kutiya-muse-')||k==='share-inbox-v2').filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});

@@ -120,8 +120,7 @@ window.MuseDashboard = (() => {
     if(!cfg.owner||!cfg.repo||!cfg.token||!/^[a-zA-Z0-9-]+$/.test(cfg.owner)||!/^[a-zA-Z0-9_.-]+$/.test(cfg.repo)) throw Error('Настрой първо частния GitHub буфер.');
     const base='https://api.github.com/repos/'+cfg.owner+'/'+cfg.repo;
     const headers={'Accept':'application/vnd.github+json','Authorization':'Bearer '+cfg.token,'X-GitHub-Api-Version':'2022-11-28'};
-    const repo=await fetch(base,{headers,cache:'no-store'});
-    if(!repo.ok||!(await repo.json()).private)throw Error('Нужно е частно хранилище.');
+    await verifyPrivateRepo(base,headers);
     const url=base+'/contents/dashboard.json',r=await fetch(url,{headers,cache:'no-store'});
     let sha,remote;
     if(r.ok) {
