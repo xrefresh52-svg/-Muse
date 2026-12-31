@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>Лична кутия — споделено</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:dark;--bg:#0f172a;--card:#1e293b;--muted:#94a3b8;--text:#f1f5f9;--accent:#38bdf8;--line:#334155}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+header{padding:20px 16px 8px;max-width:760px;margin:auto}h1{margin:0;font-size:26px}.sub{color:var(--muted);margin-top:6px;line-height:1.45}
+main{max-width:760px;margin:auto;padding:12px 16px 40px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}input,select,textarea,button{font:inherit;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:11px 12px}
+input[type=search]{flex:1;min-width:180px}button{cursor:pointer}button.primary{background:var(--accent);color:#082f49;border-color:transparent;font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
+.meta{color:var(--muted);font-size:13px;display:flex;gap:8px;flex-wrap:wrap}.title{font-weight:700;margin:7px 0;word-break:break-word}
+.text{white-space:pre-wrap;word-break:break-word;line-height:1.45}.url{color:var(--accent);word-break:break-all}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.empty{color:var(--muted);text-align:center;padding:42px 12px;line-height:1.55}
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:16px}summary{cursor:pointer;font-weight:700}
+form{display:grid;gap:9px;margin-top:12px}textarea{min-height:90px;resize:vertical}.hint{color:var(--muted);font-size:13px;line-height:1.45}
+img.preview{max-width:100%;border-radius:12px;margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+<h1>📥 Лична кутия</h1>
+<div class="sub">Сподели публикация, линк, текст, снимка или файл от всяко приложение към тази кутия. Запазва се само на телефона ти — не се праща в Messenger или друга обществена услуга.</div>
+</header>
+<main>
+<div class="bar">
+<input id="q" type="search" placeholder="Търси в споделеното…">
+<select id="filter"><option value="">Всички източници</option></select>
+<button id="exportBtn">Експорт JSON</button>
+<label style="display:inline-block"><button type="button" onclick="document.getElementById('importFile').click()">Импорт</button><input id="importFile" type="file" accept="application/json" hidden></label>
+</div>
+<div id="list"></div>
+<details>
+<summary>Добави ръчно</summary>
+<form id="addForm">
+<input name="title" placeholder="Заглавие">
+<input name="url" placeholder="Линк (https://…)">
+<textarea name="text" placeholder="Текст или бележка"></textarea>
+<input name="source" placeholder="Източник, напр. Facebook">
+<button class="primary">Запази в кутията</button>
+</form>
+</details>
+<p class="hint">След инсталиране от HTTPS адрес приложението се появява в Android менюто „Сподели“ като „Лична кутия“. То приема само това, което ти изрично споделиш към него; Android не позволява на приложение тайно да прихваща всички изходящи данни от други приложения.</p>
+</main>
+<script>
+const DB='share-inbox',STORE='items';
+function db(){return new Promise((res,rej)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE,{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function tx(mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction(STORE,mode),s=t.objectStore(STORE),out=fn(s);t.oncomplete=()=>res(out&&out.result);t.onerror=()=>rej(t.error)})}
+const all=()=>tx('readonly',s=>s.getAll());
+const put=item=>tx('readwrite',s=>s.put(item));
+const del=id=>tx('readwrite',s=>s.delete(id));
+function sourceOf(url,text){try{const h=new URL(url).hostname.replace(/^www\./,'');if(h.includes('facebook'))return'Facebook';if(h.includes('youtube'))return'YouTube';if(h.includes('instagram'))return'Instagram';if(h.includes('tiktok'))return'TikTok';return h}catch{return text&&text.includes('facebook')?'Facebook':'Ръчно'}}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function render(){
+ const items=(await all()||[]).sort((a,b)=>b.createdAt-a.createdAt);
+ const sources=[...new Set(items.map(i=>i.source).filter(Boolean))];
+ const filter=document.getElementById('filter'),cur=filter.value;
+ filter.innerHTML='<option value="">Всички източници</option>'+sources.map(s=>`<option ${s===cur?'selected':''}>${esc(s)}</option>`).join('');
+ const q=document.getElementById('q').value.toLowerCase();
+ const shown=items.filter(i=>(!cur||i.source===cur)&&JSON.stringify(i).toLowerCase().includes(q));
+ document.getElementById('list').innerHTML=shown.length?shown.map(i=>`<article class="card">
+ <div class="meta"><span>${esc(i.source||'Споделено')}</span><span>${new Date(i.createdAt).toLocaleString('bg-BG')}</span>${i.fileName?`<span>${esc(i.fileName)}</span>`:''}</div>
+ ${i.title?`<div class="title">${esc(i.title)}</div>`:''}
+ ${i.text?`<div class="text">${esc(i.text)}</div>`:''}
+ ${i.url?`<p><a class="url" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.url)}</a></p>`:''}
+ ${i.image?`<img class="preview" src="${i.image}" alt="">`:''}
+ <div class="actions">
+ ${i.url?`<button onclick="window.open('${esc(i.url)}','_blank')">Отвори източника</button>`:''}
+ <button onclick="copyItem('${i.id}')">Копирай</button>
+ <button onclick="removeItem('${i.id}')">Изтрий</button>
+ </div></article>`).join(''):'<div class="empty">Кутията е празна.<br>Отвори публикация във Facebook → Сподели → Лична кутия.</div>';
+ window._items=items;
+}
+async function addItem(data){
+ const url=data.url||((data.text||'').match(/https?:\/\/\S+/)||[])[0]||'';
+ const item={id:crypto.randomUUID(),title:data.title||'',text:data.text||'',url,source:data.source||sourceOf(url,data.text),fileName:data.fileName||'',image:data.image||'',createdAt:Date.now()};
+ await put(item);await render();return item;
+}
+window.removeItem=async id=>{if(confirm('Да изтрия ли записа?')){await del(id);render()}};
+window.copyItem=async id=>{const i=window._items.find(x=>x.id===id);await navigator.clipboard.writeText([i.title,i.text,i.url].filter(Boolean).join('\n'));alert('Копирано.')};
+document.getElementById('q').addEventListener('input',render);
+document.getElementById('filter').addEventListener('change',render);
+document.getElementById('addForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);await addItem(Object.fromEntries(f));e.target.reset()});
+document.getElementById('exportBtn').onclick=async()=>{const blob=new Blob([JSON.stringify(await all(),null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='lichna-kutiya.json';a.click()};
+document.getElementById('importFile').onchange=async e=>{const items=JSON.parse(await e.target.files[0].text());for(const i of items)await put(i);render()};
+async function handleShare(){
+ const p=new URLSearchParams(location.search);
+ if(p.has('title')||p.has('text')||p.has('url')){
+   await addItem({title:p.get('title')||'',text:p.get('text')||'',url:p.get('url')||''});
+   history.replaceState({},'',location.pathname);
+ }
+ if('serviceWorker' in navigator){
+   navigator.serviceWorker.register('sw.js');
+   navigator.serviceWorker.addEventListener('message',async e=>{
+     if(e.data&&e.data.type==='shared-file'){await addItem(e.data.item)}
+   });
+ }
+}
+handleShare().then(render);
+</script>
+</body>
+</html>
