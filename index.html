@@ -37,6 +37,17 @@ img.preview{max-width:100%;border-radius:12px;margin-top:10px}
 </div>
 <div id="list"></div>
 <details>
+<summary>Синхронизация с Koda (частен буфер)</summary>
+<form id="syncForm">
+<input name="owner" placeholder="GitHub потребител, напр. xrefresh52-svg">
+<input name="repo" placeholder="Частно хранилище, напр. lichna-kutiya-buffer">
+<input name="token" type="password" placeholder="GitHub token само за това хранилище">
+<button class="primary">Запази настройките на телефона</button>
+<button type="button" id="syncBtn">Синхронизирай сега</button>
+<div class="hint" id="syncStatus">Token-ът се пази само на този телефон. Съдържанието се записва като items.json в частното хранилище, откъдето Koda го чете и обработва. Нищо не се публикува.</div>
+</form>
+</details>
+<details>
 <summary>Добави ръчно</summary>
 <form id="addForm">
 <input name="title" placeholder="Заглавие">
@@ -86,7 +97,7 @@ window.removeItem=async id=>{if(confirm('Да изтрия ли записа?'))
 window.copyItem=async id=>{const i=window._items.find(x=>x.id===id);await navigator.clipboard.writeText([i.title,i.text,i.url].filter(Boolean).join('\n'));alert('Копирано.')};
 document.getElementById('q').addEventListener('input',render);
 document.getElementById('filter').addEventListener('change',render);
-document.getElementById('addForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);await addItem(Object.fromEntries(f));e.target.reset()});
+document.getElementById('addForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);await addItem(Object.fromEntries(f));e.target.reset();syncNow(false)});
 document.getElementById('exportBtn').onclick=async()=>{const blob=new Blob([JSON.stringify(await all(),null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='lichna-kutiya.json';a.click()};
 document.getElementById('importFile').onchange=async e=>{const items=JSON.parse(await e.target.files[0].text());for(const i of items)await put(i);render()};
 async function handleShare(){
@@ -102,7 +113,50 @@ async function handleShare(){
    });
  }
 }
-handleShare().then(render);
+
+const SYNC_KEY='share-inbox-sync';
+function syncSettings(){try{return JSON.parse(localStorage.getItem(SYNC_KEY)||'{}')}catch{return{}}}
+function setSyncStatus(t){const el=document.getElementById('syncStatus');if(el)el.textContent=t}
+async function gh(path,opts={}){
+ const cfg=syncSettings();
+ const r=await fetch('https://api.github.com'+path,{...opts,headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+cfg.token,'X-GitHub-Api-Version':'2022-11-28',...(opts.headers||{})}});
+ if(!r.ok)throw new Error('GitHub '+r.status);
+ return r.status===204?null:r.json();
+}
+function b64encode(str){return btoa(unescape(encodeURIComponent(str)))}
+function b64decode(str){return decodeURIComponent(escape(atob(str.replace(/\n/g,''))))}
+async function syncNow(manual){
+ const cfg=syncSettings();
+ if(!cfg.owner||!cfg.repo||!cfg.token){if(manual)setSyncStatus('Първо попълни потребител, частно хранилище и token.');return}
+ try{
+  setSyncStatus('Синхронизирам…');
+  let remote=[],sha=null;
+  try{
+   const file=await gh(`/repos/${cfg.owner}/${cfg.repo}/contents/items.json`);
+   sha=file.sha;remote=JSON.parse(b64decode(file.content)||'[]');
+  }catch(e){if(!String(e.message).includes('404'))throw e}
+  const local=await all()||[];
+  const byId=new Map();
+  for(const i of remote)byId.set(i.id,i);
+  for(const i of local)byId.set(i.id,{...byId.get(i.id),...i});
+  const merged=[...byId.values()].sort((a,b)=>b.createdAt-a.createdAt);
+  for(const i of merged)await put(i);
+  const body={message:'Синхронизация от Лична кутия',content:b64encode(JSON.stringify(merged,null,2))};
+  if(sha)body.sha=sha;
+  await gh(`/repos/${cfg.owner}/${cfg.repo}/contents/items.json`,{method:'PUT',body:JSON.stringify(body)});
+  await render();
+  setSyncStatus('Синхронизирано: '+merged.length+' записа. Koda може да ги извика от буфера.');
+ }catch(e){setSyncStatus('Грешка при синхронизация: '+e.message+'. Провери хранилището и token-а.')}
+}
+document.getElementById('syncForm').addEventListener('submit',e=>{
+ e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
+ localStorage.setItem(SYNC_KEY,JSON.stringify(f));setSyncStatus('Настройките са запазени на телефона.');syncNow(true);
+});
+document.getElementById('syncBtn').onclick=()=>syncNow(true);
+(function(){const cfg=syncSettings(),f=document.getElementById('syncForm');
+ if(cfg.owner)f.owner.value=cfg.owner;if(cfg.repo)f.repo.value=cfg.repo;if(cfg.token)f.token.value=cfg.token;})();
+handleShare().then(async()=>{await render();syncNow(false)});
+
 </script>
 </body>
 </html>
