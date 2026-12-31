@@ -53,7 +53,7 @@
 <select id="categoryFilter" aria-label="Категория"><option value="">Всички категории</option></select>
 <select id="group" aria-label="Групиране"><option value="none">По дата</option><option value="source">По източник</option><option value="category">По категория</option><option value="status">По статус</option><option value="age">По период</option></select>
 </div>
-<button id="triage">Muse · локално сортиране</button>
+<button id="triage">Muse · локално сортиране</button> <button id="reviewKoda">За преглед от Koda</button>
 <p class="muted">Локални правила предлагат категории за новите записи. Прегледай предложенията преди действие.</p>
 </section>
 <div id="list"></div>
@@ -65,8 +65,8 @@
 <label>Импорт на JSON <input id="import" type="file" accept=".json,application/json"></label>
 </details>
 <details><summary>Частен GitHub буфер</summary>
-<p>Ръчна синхронизация с частно хранилище. Token-ът се пази в локалните данни на сайта. Използвай ограничен fine-grained token само за това хранилище с Contents read/write.</p>
-<form id="syncForm"><input name="owner" placeholder="GitHub потребител" required><input name="repo" placeholder="Хранилище" required><input name="token" type="password" placeholder="Token" autocomplete="off" required><label class="check"><input id="connectAuto" type="checkbox" checked> Получавай записи и изглед при отваряне</label><button>Запази настройки</button></form>
+<p>Автоматична синхронизация с частно хранилище при отваряне и след споделяне, когато има token. По-новата версия на запис печели по updatedAt; изтриването се пренася в буфера. Token-ът се пази в локалните данни на сайта. Използвай ограничен fine-grained token само за това хранилище с Contents read/write.</p>
+<form id="syncForm"><input name="owner" placeholder="GitHub потребител" required><input name="repo" placeholder="Хранилище" required><input name="token" type="password" placeholder="Token" autocomplete="off" required><label>Token-ът изтича на<input name="tokenExpires" type="date"></label><label class="check"><input id="connectAuto" type="checkbox" checked> Получавай записи и изглед при отваряне</label><button>Запази настройки</button></form>
 <div class="actions"><button id="sync">Синхронизирай</button><button id="pullItems">Получавай записи сега</button><button id="forget">Премахни настройките</button></div>
 <label class="check"><input id="itemsAuto" type="checkbox"> Получавай новите записи от GitHub при отваряне</label>
 </details>

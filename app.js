@@ -32,7 +32,7 @@ function safeUrl(value) {
 function sourceOf(url) {
   try {
     const h = new URL(url).hostname.toLowerCase();
-    for (const [domain,name] of [['facebook.com','Facebook'],['fb.com','Facebook'],['youtube.com','YouTube'],['youtu.be','YouTube'],['instagram.com','Instagram'],['tiktok.com','TikTok']])
+    for (const [domain,name] of [['facebook.com','Facebook'],['fb.com','Facebook'],['youtube.com','YouTube'],['youtu.be','YouTube'],['instagram.com','Instagram'],['tiktok.com','TikTok'],['viber.com','Viber'],['invite.viber.com','Viber']])
       if (h === domain || h.endsWith('.'+domain)) return name;
     return h;
   } catch { return 'Ръчно'; }
@@ -56,7 +56,7 @@ function normalize(raw) {
   const url = safeUrl(raw.url || (String(raw.text||'').match(/https?:\/\/[^\s]+/)||[])[0] || '');
   const item = {id:typeof raw.id==='string' && raw.id ? raw.id : uuid(),
     title:String(raw.title||''),text:String(raw.text||''),url,
-    source:String(raw.source||sourceOf(url)),fileName:String(raw.fileName||''),
+    source:(!raw.source||raw.source==='Споделено')?sourceOf(url):String(raw.source),fileName:String(raw.fileName||''),
     image:typeof raw.image==='string' && /^data:image\/(png|jpeg|webp|gif);base64,/i.test(raw.image) ? raw.image : '',
     files:Array.isArray(raw.files) ? raw.files.filter(f=>f && typeof f.data==='string' && /^data:[^,]*;base64,/i.test(f.data)).map(f=>({name:String(f.name||'file'),type:String(f.type||''),data:f.data})) : [],
     createdAt:Number.isFinite(raw.createdAt) ? raw.createdAt : now,
@@ -67,12 +67,28 @@ function normalize(raw) {
     reactionDeadline:typeof raw.reactionDeadline==='string' ? raw.reactionDeadline : '',
     suggestedAction:String(raw.suggestedAction||''),
     history:Array.isArray(raw.history) ? raw.history.slice(-50) : [],
-    deleted:raw.deleted===true};
+    deleted:raw.deleted===true,needsReview:raw.needsReview===true};
   return item;
 }
 async function saveNew(raw) {
   const item = normalize(raw);
   if (!item.category) Object.assign(item, classify(item));
+  const key = canonical(item.url);
+  if (key) {
+    const existing = (await all()).map(normalize).find(x => !x.deleted && canonical(x.url) === key);
+    if (existing) {
+      const merged = {...existing,
+        title: existing.title || item.title,
+        text: [...new Set([existing.text, item.text].filter(Boolean))].join('\n\n'),
+        source: existing.source === 'Ръчно' ? item.source : existing.source,
+        files: [...existing.files, ...item.files],
+        image: existing.image || item.image,
+        updatedAt: Date.now(),
+        history: [...existing.history, {at: Date.now(), event: 'shared-again', source: item.source}].slice(-50)};
+      await put(merged);
+      return merged;
+    }
+  }
   await put(item);
   return item;
 }
@@ -238,13 +254,28 @@ async function sync() {
   }
   throw Error('Конфликт в GitHub. Опитай отново.');
 }
+function tokenExpiryWarning() {
+  const cfg = settings();
+  if (!cfg.tokenExpires) return;
+  const days = Math.ceil((new Date(cfg.tokenExpires).getTime() - Date.now()) / 86400000);
+  if (days < 0) notice('Token-ът е изтекъл. Създай нов и го въведи в настройките на буфера.');
+  else if (days <= 7) notice('Token-ът изтича след ' + days + ' дни. Създай нов навреме, за да не спре синхронизацията.');
+}
+let syncing = false;
+async function autoSync() {
+  const cfg = settings();
+  if (syncing || !cfg.token) return;
+  syncing = true;
+  try { await sync(); } catch(e) { notice('Автоматичната синхронизация не мина: ' + e.message); }
+  syncing = false;
+}
 function init() {
   window.MuseDashboard.init();
   for(const c of categories) {const o=element('option',c);o.value=c;$('categoryFilter').append(o);}
   $('query').oninput=$('sourceFilter').onchange=$('categoryFilter').onchange=()=>run(render);
   $('group').onchange=()=>run(render);
   $('view').onchange=e=>{view=e.target.value;run(render);};
-  $('addForm').onsubmit=e=>{e.preventDefault();run(async()=>{await saveNew(Object.fromEntries(new FormData(e.target)));e.target.reset();await render();notice('Записано локално.');});};
+  $('addForm').onsubmit=e=>{e.preventDefault();run(async()=>{await saveNew(Object.fromEntries(new FormData(e.target)));e.target.reset();await render();notice('Записано.');await autoSync();});};
   $('export').onclick=()=>run(async()=>downloadJSON(await all(),'lichna-kutiya.json'));
   $('museExport').onclick=()=>run(async()=>downloadJSON((await all()).filter(i=>!i.deleted).map(({image,files,...i})=>i),'muse-review.json'));
   $('musePrompt').onclick=()=>run(async()=>{
@@ -261,7 +292,7 @@ function init() {
     await update(normalize(i),{title:$('editTitle').value,text:$('editText').value,tags:$('editTags').value.split(',').map(s=>s.trim()).filter(Boolean),reactionDeadline:$('editDeadline').value});$('editor').close();
   });};
   $('cancelEdit').onclick=()=>$('editor').close();
-  const cfg=settings();for(const k of ['owner','repo','token']) $('syncForm').elements[k].value=cfg[k]||'';
+  const cfg=settings();for(const k of ['owner','repo','token','tokenExpires']) $('syncForm').elements[k].value=cfg[k]||'';
   $('syncForm').onsubmit=e=>{e.preventDefault();run(async()=>{
     const cfg=Object.fromEntries(new FormData(e.target));localStorage.setItem(CFG,JSON.stringify(cfg));
     if($('connectAuto').checked) {
@@ -269,6 +300,16 @@ function init() {
     }
     notice('Настройките са запазени. Провери връзката с „Получавай записи сега“.');
   });};
+  $('reviewKoda').onclick=()=>run(async()=>{
+    let n=0;
+    for(const raw of await all()) {const i=normalize(raw);
+      if(i.deleted||i.status!=='new'||i.needsReview) continue;
+      await put({...i,needsReview:true,updatedAt:Date.now(),history:[...i.history,{at:Date.now(),event:'sent-for-review'}].slice(-50)});n++;
+    }
+    await render();
+    notice(n ? 'Маркирани за преглед от Koda: '+n+'. Синхронизирам…' : 'Няма нови записи за преглед.');
+    if(n) await autoSync();
+  });
   $('sync').onclick=()=>run(async()=>{if(confirm('Да се изпратят ли записите към настроеното частно GitHub хранилище?')) await sync();});
   $('pullItems').onclick=()=>run(async()=>notice('Получени или обновени записи: '+await pullItems()));
   $('itemsAuto').checked=localStorage.getItem(ITEMS_AUTO)==='1';
@@ -280,7 +321,9 @@ function init() {
     else if(p.has('shared')) history.replaceState({},'',location.pathname);
     await render();
     if('serviceWorker' in navigator) await navigator.serviceWorker.register('./sw.js');
-    if(localStorage.getItem(ITEMS_AUTO)==='1') await pullItems();
+    tokenExpiryWarning();
+    if(settings().token) await autoSync();
+    await render();
   });
 }
 window.renderInbox=render;
