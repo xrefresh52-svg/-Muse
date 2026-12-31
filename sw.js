@@ -1,4 +1,4 @@
-const CACHE = 'share-inbox-v1';
+const CACHE = 'share-inbox-v2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg'];
 
 self.addEventListener('install', event => {
